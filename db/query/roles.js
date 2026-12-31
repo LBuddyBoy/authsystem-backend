@@ -1,5 +1,16 @@
 import db from "#db/client";
 
+// Column names go straight into the SQL, so only these may be updated.
+const UPDATABLE_FIELDS = [
+  "name",
+  "weight",
+  "icon",
+  "is_default",
+  "is_staff",
+  "permissions",
+  "inheritance",
+];
+
 /**
  *
  * @param name the name of the new role
@@ -113,8 +124,12 @@ export async function getRoles() {
  */
 export async function updateRole(id, fields) {
   const updates = Object.entries(fields).filter(
-    ([k, v]) => v !== undefined && v !== null
+    ([k, v]) => UPDATABLE_FIELDS.includes(k) && v !== undefined && v !== null
   );
+
+  if (updates.length === 0) {
+    throw new Error("There were no valid fields to update.");
+  }
 
   const sets = updates.map(([key], i) => `${key} = $${i + 2}`);
   const values = updates.map(([_, value]) => value);

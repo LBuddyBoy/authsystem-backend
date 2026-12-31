@@ -8,6 +8,7 @@ import {
 } from "#db/query/accounts";
 import requireBody from "#middleware/requireBody";
 import publicAccount from "#middleware/publicAccount";
+import privateAccount from "#middleware/privateAccount";
 
 const router = express.Router();
 
@@ -18,7 +19,9 @@ router.post(
   requireBody(["username", "email", "password"]),
   async (req, res) => {
     try {
-      const account = await createAccount(req.body);
+      // Only these fields: a visitor must not be able to choose a role.
+      const { username, email, password } = req.body;
+      const account = await createAccount({ username, email, password });
 
       res.status(201).json(publicAccount(account));
     } catch (error) {
@@ -38,7 +41,7 @@ router.post("/login", requireBody(["email", "password"]), async (req, res) => {
 
   res.status(200).json({
     token,
-    account,
+    account: privateAccount(account),
   });
 });
 
@@ -54,5 +57,11 @@ router.post("/verify", requireBody(["jwt"]), async (req, res) => {
 
   const account = await getAccountById(id);
 
-  res.status(200).json(account);
+  if (!account) {
+    return res
+      .status(404)
+      .json("That token is either expired or does not exist.");
+  }
+
+  res.status(200).json(privateAccount(account));
 });

@@ -1,7 +1,9 @@
 import { createForum, getForumById, getForums } from "#db/query/forums";
 import { getPostsByField } from "#db/query/posts";
 import publicAccount from "#middleware/publicAccount";
+import requireAccount from "#middleware/requireAccount";
 import requireBody from "#middleware/requireBody";
+import requirePermission from "#middleware/requirePermission";
 import express from "express";
 const router = express.Router();
 
@@ -26,6 +28,8 @@ router.get("/:forumId/posts", async (req, res) => {
 
 router.post(
   "/",
+  requireAccount,
+  requirePermission("admin:panel"),
   requireBody(["name", "description", "allows_replies", "required_permission"]),
   async (req, res) => {
     const forum = await createForum(req.body);

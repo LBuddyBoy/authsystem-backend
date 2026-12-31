@@ -1,6 +1,9 @@
 import db from "#db/client";
 import { MAPPED_ACCOUNT_RETURNS } from "./accounts.js";
 
+// Column names go straight into the SQL, so only these may be updated.
+const UPDATABLE_FIELDS = ["title", "body"];
+
 export async function createPost({ title, body, forum_id, account_id }) {
   const SQL = `
   INSERT INTO posts(title, body, forum_id, account_id)
@@ -65,8 +68,12 @@ export async function getLatestPosts(limit) {
 
 export async function updatePost(id, fields) {
   const updates = Object.entries(fields).filter(
-    ([k, v]) => v !== undefined && v !== null
+    ([k, v]) => UPDATABLE_FIELDS.includes(k) && v !== undefined && v !== null
   );
+
+  if (updates.length === 0) {
+    throw new Error("There were no valid fields to update.");
+  }
 
   const sets = updates.map(([key], i) => `${key} = $${i + 2}`);
   const values = updates.map(([_, value]) => value);

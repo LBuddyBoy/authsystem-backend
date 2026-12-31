@@ -5,6 +5,7 @@ import {
   updateAccount,
 } from "#db/query/accounts";
 import getStats from "#db/query/stats";
+import privateAccount from "#middleware/privateAccount";
 import requireAccount from "#middleware/requireAccount";
 import requirePermission from "#middleware/requirePermission";
 import requireQuery from "#middleware/requireQuery";
@@ -34,7 +35,9 @@ router.get("/accounts", requireQuery(["page", "limit"]), async (req, res) => {
   }
 
   try {
-    res.status(200).json(await getAccounts(req.query));
+    const { accounts, nextPage } = await getAccounts(req.query);
+
+    res.status(200).json({ accounts: accounts.map(privateAccount), nextPage });
   } catch (error) {
     console.log(error);
     res.status(400).json(error.detail);
@@ -59,12 +62,16 @@ router.put("/account", async (req, res) => {
   try {
     await updateAccount(id, fields);
   } catch (error) {
-    return res.status(400).json(error.detail);
+    return res.status(400).json(error.detail ?? error.message);
   }
 
   const account = await getAccountById(id);
 
-  res.status(200).json(account);
+  if (!account) {
+    return res.status(404).json("Unable to find an account with that id.");
+  }
+
+  res.status(200).json(privateAccount(account));
 });
 
 router.delete("/account", async (req, res) => {

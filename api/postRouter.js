@@ -9,8 +9,20 @@ import { createReply, getRepliesByPost } from "#db/query/replies";
 import publicAccount from "#middleware/publicAccount";
 import requireAccount from "#middleware/requireAccount";
 import requireBody from "#middleware/requireBody";
+import requireOwnerOrPermission from "#middleware/requireOwnerOrPermission";
 import express from "express";
 const router = express.Router();
+
+const canEditPost = requireOwnerOrPermission(
+  (req) => req.post.account_id,
+  "admin:panel"
+);
+
+/** Replaces the full account on a post or reply with its public fields. */
+const withPublicAccount = (item) => ({
+  ...item,
+  account: publicAccount(item.account),
+});
 
 export default router;
 
@@ -38,7 +50,7 @@ router.param("id", async (req, res, next, id) => {
   next();
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireAccount, canEditPost, requireBody([]), async (req, res) => {
   const { ...fields } = req.body;
 
   if (Object.entries(fields).length === 0) {
@@ -48,21 +60,25 @@ router.put("/:id", async (req, res) => {
   try {
     await updatePost(req.post.id, fields);
   } catch (error) {
-    return res.status(400).json(error.detail);
+    return res.status(400).json(error.detail ?? error.message);
   }
 
   const post = await getPostById(req.post.id);
 
-  res.status(200).json(post);
+  res.status(200).json(withPublicAccount(post));
 });
 
 router.get("/me", requireAccount, async (req, res) => {
-  res.status(200).json(await getPostsByField("account_id", req.account.id));
+  const posts = await getPostsByField("account_id", req.account.id);
+
+  res.status(200).json(posts.map(withPublicAccount));
 });
 
 router.get("/latest/:limit", async (req, res) => {
   const { limit } = req.params;
-  res.status(200).json(await getLatestPosts(limit));
+  const posts = await getLatestPosts(limit);
+
+  res.status(200).json(posts.map(withPublicAccount));
 });
 
 router.get("/:id", async (req, res) => {
@@ -70,7 +86,9 @@ router.get("/:id", async (req, res) => {
 });
 
 router.get("/:id/replies", async (req, res) => {
-  res.status(200).json(await getRepliesByPost(req.post.id));
+  const replies = await getRepliesByPost(req.post.id);
+
+  res.status(200).json(replies.map(withPublicAccount));
 });
 
 router.post("/:id/replies", requireAccount, requireBody(["message"]), async (req, res) => {

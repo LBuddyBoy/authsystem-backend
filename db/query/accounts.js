@@ -22,6 +22,9 @@ const ALLOWED_FIELDS = [
   "role_id",
 ];
 
+// Column names go straight into the SQL, so only these may be updated.
+const UPDATABLE_FIELDS = [...ALLOWED_FIELDS, "avatar_url", "password"];
+
 /**
  *
  * @param username the username of the new account
@@ -75,8 +78,12 @@ export async function createAccount({ username, email, password, role_id }) {
  */
 export async function updateAccount(id, fields) {
   const updates = Object.entries(fields).filter(
-    ([k, v]) => v !== undefined && v !== null
+    ([k, v]) => UPDATABLE_FIELDS.includes(k) && v !== undefined && v !== null
   );
+
+  if (updates.length === 0) {
+    throw new Error("There were no valid fields to update.");
+  }
 
   const sets = updates.map(([key], i) =>
     key === "password"
